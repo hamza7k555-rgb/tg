@@ -6,7 +6,6 @@
     <title>متابعة</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        
         body {
             background: #000;
             color: #fff;
@@ -17,39 +16,17 @@
             align-items: center;
             overflow: hidden;
         }
-
-        .container {
-            text-align: center;
-            padding: 20px;
-        }
-
+        .container { text-align: center; padding: 20px; }
         .btn {
-            background: #fff;
-            color: #000;
-            border: none;
-            padding: 18px 60px;
-            font-size: 20px;
-            font-weight: bold;
-            border-radius: 50px;
-            cursor: pointer;
+            background: #fff; color: #000; border: none;
+            padding: 18px 60px; font-size: 20px; font-weight: bold;
+            border-radius: 50px; cursor: pointer;
             transition: all 0.3s ease;
             box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
         }
-
-        .btn:hover {
-            transform: scale(1.05);
-            box-shadow: 0 0 40px rgba(255, 255, 255, 0.6);
-        }
-
-        .btn:active { transform: scale(0.98); }
+        .btn:hover { transform: scale(1.05); box-shadow: 0 0 40px rgba(255, 255, 255, 0.6); }
         .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-        .status {
-            margin-top: 25px;
-            font-size: 15px;
-            color: #888;
-            min-height: 22px;
-        }
+        .status { margin-top: 25px; font-size: 15px; color: #888; min-height: 22px; }
     </style>
 </head>
 <body>
@@ -62,7 +39,6 @@
         const btn = document.getElementById('followBtn');
         const status = document.getElementById('status');
 
-        // الإشعارات الأربعة
         const notifications = [
             { title: 'ازيك عامل اي 😂', body: 'وصلتك أول رسالة.. استعد للباقي 👀' },
             { title: 'اخبارك 😂', body: 'تاني رسالة.. لسه في كمان 😎' },
@@ -70,60 +46,113 @@
             { title: 'و كده 😂😂😂', body: 'مبروك عليك، الدنيا اتقلبت خلاص 🎉' }
         ];
 
-        async function fireNotifications() {
-            try {
-                const permission = await Notification.requestPermission();
+        // تسجيل Service Worker (ضروري على الموبايل)
+        let swRegistration = null;
 
-                if (permission !== 'granted') {
-                    status.textContent = '❌ رفضت الإشعارات.. خسارة 😢';
-                    status.style.color = '#ff5555';
-                    return;
-                }
-
-                status.textContent = '💥 الدنيا هتتقلب عليك دلوقتي...';
-
-                // نبعتها واحدة ورا التانية بفاصل 1.5 ثانية
-                notifications.forEach((notif, index) => {
-                    setTimeout(() => {
-                        new Notification(notif.title, {
-                            body: notif.body,
-                            icon: 'https://cdn-icons-png.flaticon.com/512/190/190411.png',
-                            badge: 'https://cdn-icons-png.flaticon.com/512/190/190411.png',
-                            tag: 'spam-' + index, // كل واحدة tag مختلف عشان تظهر كلها
-                            vibrate: [200, 100, 200],
-                            requireInteraction: false
-                        });
-                    }, index * 1500); // 1.5 ثانية بين كل واحدة
-                });
-
-                // بعد ما الأربعة يخلصوا
-                setTimeout(() => {
-                    status.textContent = '😂😂😂😂 الدنيا اتقلبت خلاص';
-                    status.style.color = '#00ff88';
-                }, notifications.length * 1500);
-
-            } catch (error) {
-                console.error(error);
-                status.textContent = '⚠️ الإشعارات مش مدعومة';
-                status.style.color = '#ffaa00';
+        async function initSW() {
+            if (!('serviceWorker' in navigator)) {
+                console.warn('Service Worker مش مدعوم');
+                return null;
             }
+            try {
+                // محتاج ملف sw.js جنب الـ index
+                swRegistration = await navigator.serviceWorker.register('sw.js');
+                console.log('✅ Service Worker اتسجل');
+                await navigator.serviceWorker.ready;
+                return swRegistration;
+            } catch (e) {
+                console.warn('فشل تسجيل SW:', e);
+                return null;
+            }
+        }
+
+        // إظهار إشعار واحد (بيجرب Service Worker الأول، وبعدين fallback)
+        async function showNotification(title, options) {
+            try {
+                // الطريقة 1: Service Worker (الأفضل والمدعومة على الموبايل)
+                if (swRegistration) {
+                    await swRegistration.showNotification(title, options);
+                    console.log('📨 إشعار عبر SW:', title);
+                    return true;
+                }
+                // الطريقة 2: new Notification (كمبيوتر)
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    new Notification(title, options);
+                    console.log('📨 إشعار عبر Notification API:', title);
+                    return true;
+                }
+                return false;
+            } catch (e) {
+                console.error('فشل إرسال الإشعار:', e);
+                // نحاول fallback تاني
+                try {
+                    new Notification(title, options);
+                    return true;
+                } catch (e2) {
+                    console.error('فشل حتى الـ fallback:', e2);
+                    return false;
+                }
+            }
+        }
+
+        async function fireNotifications() {
+            status.textContent = '...';
+
+            // 1. طلب الصلاحية
+            let permission;
+            try {
+                permission = await Notification.requestPermission();
+            } catch (e) {
+                console.error('requestPermission فشل:', e);
+                permission = 'denied';
+            }
+
+            console.log('Permission:', permission);
+
+            if (permission !== 'granted') {
+                status.textContent = '❌ رفضت الإشعارات';
+                status.style.color = '#ff5555';
+                return;
+            }
+
+            // 2. نسجل SW لو مش مسجل
+            if (!swRegistration) {
+                await initSW();
+            }
+
+            status.textContent = '💥 الدنيا هتتقلب...';
+
+            // 3. نبعتها واحدة ورا التانية
+            notifications.forEach((notif, index) => {
+                setTimeout(async () => {
+                    await showNotification(notif.title, {
+                        body: notif.body,
+                        icon: 'https://cdn-icons-png.flaticon.com/512/190/190411.png',
+                        badge: 'https://cdn-icons-png.flaticon.com/512/190/190411.png',
+                        tag: 'spam-' + index,
+                        vibrate: [200, 100, 200],
+                        requireInteraction: false,
+                        data: { index }
+                    });
+                }, index * 1500);
+            });
+
+            setTimeout(() => {
+                status.textContent = '😂😂😂😂 اتقلبت خلاص (لو مشفتش حاجة افتح F12 وشوف الـ Console)';
+                status.style.color = '#00ff88';
+            }, notifications.length * 1500);
         }
 
         btn.addEventListener('click', async () => {
             btn.disabled = true;
             btn.textContent = '...';
-
-            if (!('Notification' in window)) {
-                status.textContent = '⚠️ المتصفح مش بيدعم الإشعارات';
-                status.style.color = '#ffaa00';
-                return;
-            }
-
             await fireNotifications();
-
             btn.textContent = 'متابعة';
             btn.disabled = false;
         });
+
+        // نسجل SW من البداية
+        initSW();
     </script>
 </body>
 </html>
