@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>متابعة</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: #000;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .container {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .btn {
+            background: #fff;
+            color: #000;
+            border: none;
+            padding: 18px 60px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.6);
+        }
+
+        .btn:active { transform: scale(0.98); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .status {
+            margin-top: 25px;
+            font-size: 15px;
+            color: #888;
+            min-height: 22px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <button class="btn" id="followBtn">متابعة</button>
+        <p class="status" id="status"></p>
+    </div>
+
+    <script>
+        const btn = document.getElementById('followBtn');
+        const status = document.getElementById('status');
+
+        // الإشعارات الأربعة
+        const notifications = [
+            { title: 'ازيك عامل اي 😂', body: 'وصلتك أول رسالة.. استعد للباقي 👀' },
+            { title: 'اخبارك 😂', body: 'تاني رسالة.. لسه في كمان 😎' },
+            { title: 'طمني عليك 😂', body: 'تالت رسالة.. واحدة كمان وخلاص 😭' },
+            { title: 'و كده 😂😂😂', body: 'مبروك عليك، الدنيا اتقلبت خلاص 🎉' }
+        ];
+
+        async function fireNotifications() {
+            try {
+                const permission = await Notification.requestPermission();
+
+                if (permission !== 'granted') {
+                    status.textContent = '❌ رفضت الإشعارات.. خسارة 😢';
+                    status.style.color = '#ff5555';
+                    return;
+                }
+
+                status.textContent = '💥 الدنيا هتتقلب عليك دلوقتي...';
+
+                // نبعتها واحدة ورا التانية بفاصل 1.5 ثانية
+                notifications.forEach((notif, index) => {
+                    setTimeout(() => {
+                        new Notification(notif.title, {
+                            body: notif.body,
+                            icon: 'https://cdn-icons-png.flaticon.com/512/190/190411.png',
+                            badge: 'https://cdn-icons-png.flaticon.com/512/190/190411.png',
+                            tag: 'spam-' + index, // كل واحدة tag مختلف عشان تظهر كلها
+                            vibrate: [200, 100, 200],
+                            requireInteraction: false
+                        });
+                    }, index * 1500); // 1.5 ثانية بين كل واحدة
+                });
+
+                // بعد ما الأربعة يخلصوا
+                setTimeout(() => {
+                    status.textContent = '😂😂😂😂 الدنيا اتقلبت خلاص';
+                    status.style.color = '#00ff88';
+                }, notifications.length * 1500);
+
+            } catch (error) {
+                console.error(error);
+                status.textContent = '⚠️ الإشعارات مش مدعومة';
+                status.style.color = '#ffaa00';
+            }
+        }
+
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            btn.textContent = '...';
+
+            if (!('Notification' in window)) {
+                status.textContent = '⚠️ المتصفح مش بيدعم الإشعارات';
+                status.style.color = '#ffaa00';
+                return;
+            }
+
+            await fireNotifications();
+
+            btn.textContent = 'متابعة';
+            btn.disabled = false;
+        });
+    </script>
+</body>
+</html>
