@@ -1,4 +1,4 @@
-// Service Worker بسيط
+// Service Worker بسي
 self.addEventListener('install', (event) => {
     self.skipWaiting();
 });
